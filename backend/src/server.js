@@ -3,13 +3,13 @@ import mongoose from "mongoose";
 import { app } from "./app.js";
 
 const PORT = Number(process.env.PORT) || 5000;
+const HOST = "0.0.0.0";
 
 const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET;
 
 async function startServer() {
   try {
-    // Validate environment variables
     if (!MONGO_URI) {
       throw new Error("MONGO_URI is missing from environment variables");
     }
@@ -18,25 +18,26 @@ async function startServer() {
       throw new Error("JWT_SECRET must contain at least 32 characters");
     }
 
-    // Connect to MongoDB
     await mongoose.connect(MONGO_URI);
-
     console.log("MongoDB connected successfully");
 
-    // Start Express server
-    const server = app.listen(PORT, () => {
-      console.log(`API running on port ${PORT}`);
+    const server = app.listen(PORT, HOST, () => {
+      console.log(`API running at http://${HOST}:${PORT}`);
       console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
     });
 
-    // Graceful shutdown
     const shutdown = async (signal) => {
       console.log(`${signal} received. Shutting down...`);
 
       server.close(async () => {
-        await mongoose.connection.close();
-        console.log("Server and database connection closed");
-        process.exit(0);
+        try {
+          await mongoose.connection.close();
+          console.log("Server and database connection closed");
+          process.exit(0);
+        } catch (error) {
+          console.error("Shutdown error:", error.message);
+          process.exit(1);
+        }
       });
 
       setTimeout(() => {
